@@ -70,7 +70,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 61dee596fe292c941881164073ce1e37, type: 2}
+  - {fileID: 2100000, guid: 814c97f46e8f0e04e8079a0f00841000, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -113,7 +113,7 @@ SphereCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Radius: 1.5208291
+  m_Radius: 0.9
   m_Center: {x: -0.0018612747, y: -0.03582525, z: 0.008559169}
 --- !u!54 &60625491769410518
 Rigidbody:
@@ -172,7 +172,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Projectile
   damage: 100
+  destroyOnImpact: 1
   projectileSpeed: 0
+  useLifetime: 1
   lifetime: 1e+14
   useHoming: 0
   turnSpeed: 0
