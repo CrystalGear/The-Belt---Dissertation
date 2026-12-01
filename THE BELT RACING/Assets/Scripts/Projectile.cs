@@ -6,9 +6,11 @@ public class Projectile : MonoBehaviour
 {
     [Header("Damage Settings")]
     [SerializeField] float damage = 10f;
+    [SerializeField] bool destroyOnImpact = true;
 
     [Header("Movement Settings")]
     [SerializeField] float projectileSpeed = 100f;
+    [SerializeField] bool useLifetime = true;
     [SerializeField] float lifetime = 10f;
 
     [Header("Homing Settings")]
@@ -37,8 +39,11 @@ public class Projectile : MonoBehaviour
         // Set initial projectile velocity.
         rb.linearVelocity = transform.forward * projectileSpeed;
 
-        // Destroy projectile after its lifetime.
-        Destroy(gameObject, lifetime);
+        // Only destroy after lifetime if enabled.
+        if (useLifetime)
+        {
+            Destroy(gameObject, lifetime);
+        }
     }
 
     void FixedUpdate()
@@ -91,6 +96,9 @@ public class Projectile : MonoBehaviour
             playerHealth.TakeDamage(damage);
         }
 
-        Destroy(gameObject);
+        if (destroyOnImpact)
+        {
+            Destroy(gameObject);
+        }
     }
 }
