@@ -64,7 +64,7 @@ public class SplineMeshInstantiator : MonoBehaviour
 
     [Header("Open Spline End Caps")]
 
-    [Tooltip("Prefab spawned before the start of every open spline.")]
+    [Tooltip("Prefab used for the first generated object on every open spline.")]
     [SerializeField] private GameObject StartCapPrefab;
 
     [Tooltip("Prefab spawned at the end of every open spline.")]
@@ -75,10 +75,10 @@ public class SplineMeshInstantiator : MonoBehaviour
 
     [Header("Start Cap Offsets")]
 
-    [Tooltip("Position offset for the start cap: X = right, Y = up, Z = forward.")]
+    [Tooltip("Position offset for the start cap: X = right, Y = up, Z = forward. Offsets fade towards the joining seam so the seam remains fixed.")]
     [SerializeField] private Vector3 StartCapPositionOffset;
 
-    [Tooltip("Additional rotation applied to the start cap.")]
+    [Tooltip("Additional rotation applied progressively along the start cap. Rotation fades to zero at the joining seam.")]
     [SerializeField] private Vector3 StartCapRotationOffset;
 
     [Header("End Cap Offsets")]
@@ -322,15 +322,31 @@ public class SplineMeshInstantiator : MonoBehaviour
                     !data.Spline.Closed &&
                     EndCapPrefab != null;
 
-                if (generateStartCap)
-                    SpawnCap(data, true);
+                bool hasNormalPrefabs =
+                    ItemsToInstantiate != null &&
+                    ItemsToInstantiate.Count > 0;
 
-                if (ItemsToInstantiate != null &&
-                    ItemsToInstantiate.Count > 0)
+                if (hasNormalPrefabs || generateStartCap)
                 {
                     List<float> spawnDistances =
                         CalculateSpawnDistances(data, totalLength);
 
+                    // Replace the first generated position with the start cap.
+                    if (generateStartCap)
+                    {
+                        if (spawnDistances.Count > 0)
+                        {
+                            spawnDistances[0] = 0f;
+                        }
+                        else
+                        {
+                            spawnDistances.Add(0f);
+                        }
+
+                        spawnDistances.Sort();
+                    }
+
+                    // Keep the end cap separate from regular objects.
                     if (generateEndCap)
                     {
                         const float endpointTolerance = 0.001f;
@@ -341,33 +357,91 @@ public class SplineMeshInstantiator : MonoBehaviour
 
                     foreach (float distance in spawnDistances)
                     {
-                        InstantiableItem item = SelectPrefab(random);
+                        const float startTolerance = 0.001f;
 
-                        if (item == null || item.Prefab == null)
+                        bool isStartCap =
+                            generateStartCap &&
+                            Mathf.Abs(distance) <= startTolerance;
+
+                        GameObject prefab = null;
+
+                        if (isStartCap)
+                        {
+                            prefab = StartCapPrefab;
+                        }
+                        else if (hasNormalPrefabs)
+                        {
+                            InstantiableItem item = SelectPrefab(random);
+
+                            if (item != null)
+                                prefab = item.Prefab;
+                        }
+
+                        if (prefab == null)
                             continue;
 
-                        GameObject instance = CreateInstance(item.Prefab);
+                        GameObject instance = CreateInstance(prefab);
 
                         if (instance == null)
                             continue;
 
                         instance.name =
-                            $"{item.Prefab.name}_{globalIndex:000}";
+                            $"{prefab.name}_{globalIndex:000}";
 
-                        PlaceInstance(
-                            instance,
-                            data,
-                            distance,
-                            random
-                        );
-
-                        if (DeformMeshes)
+                        if (isStartCap)
                         {
-                            DeformInstance(
+                            // Start cap uses the same placement system
+                            // as every other generated prefab.
+                            PlaceInstance(
                                 instance,
                                 data,
-                                distance
+                                distance,
+                                random
                             );
+
+                            if (DeformMeshes)
+                            {
+                                // Use the normal deformation method.
+                                // Only the start-cap-specific offsets differ.
+                                DeformInstance(
+                                    instance,
+                                    data,
+                                    distance,
+                                    0f,
+                                    StartCapPositionOffset,
+                                    StartCapRotationOffset
+                                );
+                            }
+                            else
+                            {
+                                // Without mesh deformation, apply offsets
+                                // to the whole start cap.
+                                ApplyStartCapOffsets(
+                                    instance,
+                                    data,
+                                    distance,
+                                    true
+                                );
+                            }
+                        }
+                        else
+                        {
+                            // Regular objects retain their original behaviour.
+                            PlaceInstance(
+                                instance,
+                                data,
+                                distance,
+                                random
+                            );
+
+                            if (DeformMeshes)
+                            {
+                                DeformInstance(
+                                    instance,
+                                    data,
+                                    distance
+                                );
+                            }
                         }
 
                         Instances.Add(instance);
@@ -375,6 +449,7 @@ public class SplineMeshInstantiator : MonoBehaviour
                     }
                 }
 
+                // The end cap remains separate.
                 if (generateEndCap)
                     SpawnCap(data, false);
             }
@@ -418,7 +493,42 @@ public class SplineMeshInstantiator : MonoBehaviour
     }
 
     // =========================================================
-    // OPEN SPLINE CAPS
+    // START CAP OFFSETS
+    // =========================================================
+
+    private void ApplyStartCapOffsets(
+        GameObject cap,
+        SplineData data,
+        float capStartDistance,
+        bool applyRotation)
+    {
+        if (cap == null || data == null)
+            return;
+
+        SplineFrame frame = EvaluateFrame(
+            data,
+            capStartDistance
+        );
+
+        Vector3 positionRight = Vector3.Cross(
+            frame.Up,
+            frame.Forward
+        ).normalized;
+
+        cap.transform.position +=
+            positionRight * StartCapPositionOffset.x +
+            frame.Up * StartCapPositionOffset.y +
+            frame.Forward * StartCapPositionOffset.z;
+
+        if (applyRotation)
+        {
+            cap.transform.rotation *=
+                Quaternion.Euler(StartCapRotationOffset);
+        }
+    }
+
+    // =========================================================
+    // END CAP
     // =========================================================
 
     private void SpawnCap(SplineData data, bool atStart)
@@ -448,7 +558,6 @@ public class SplineMeshInstantiator : MonoBehaviour
             ? $"{prefab.name}_StartCap"
             : $"{prefab.name}_EndCap";
 
-        // Select the appropriate independent offsets.
         Vector3 positionOffset = atStart
             ? StartCapPositionOffset
             : EndCapPositionOffset;
@@ -460,63 +569,25 @@ public class SplineMeshInstantiator : MonoBehaviour
         Vector3 right =
             Vector3.Cross(frame.Up, frame.Forward).normalized;
 
-        // Position offsets are relative to the spline frame.
-        cap.transform.position =
-            frame.Position +
-            right * positionOffset.x +
-            frame.Up * positionOffset.y +
-            frame.Forward * positionOffset.z;
+        cap.transform.position = frame.Position;
 
-        // Align the prefab using the same axis mapping as regular modules.
         cap.transform.rotation =
             GetAxisRotation(frame.Forward, frame.Up) *
             Quaternion.Euler(rotationOffset);
 
         if (DeformMeshes)
         {
-            if (atStart)
-            {
-                Vector3 localForward =
-                    GetAxis(ForwardAxis).normalized;
-
-                float minimum;
-                float maximum;
-
-                float detectedLength = GetMeshLength(
-                    cap,
-                    localForward,
-                    out minimum,
-                    out maximum
-                );
-
-                float sourceLength = MeshLength > 0f
-                    ? MeshLength
-                    : detectedLength;
-
-                float deformationLength = DeformationLength > 0f
-                    ? DeformationLength
-                    : sourceLength;
-
-                if (deformationLength > 0.0001f)
-                {
-                    float capStartDistance = -deformationLength;
-
-                    DeformInstance(
-                        cap,
-                        data,
-                        capStartDistance
-                    );
-                }
-            }
-            else
-            {
-                DeformInstance(
-                    cap,
-                    data,
-                    endpointDistance
-                );
-            }
+            DeformInstance(
+                cap,
+                data,
+                endpointDistance
+            );
         }
+
+        cap.transform.position +=
+            right * positionOffset.x +
+            frame.Up * positionOffset.y +
+            frame.Forward * positionOffset.z;
 
         Instances.Add(cap);
     }
@@ -1153,7 +1224,10 @@ public class SplineMeshInstantiator : MonoBehaviour
     private void DeformInstance(
         GameObject instance,
         SplineData data,
-        float startDistance)
+        float startDistance,
+        float deformationLengthOverride = 0f,
+        Vector3 seamLockedPositionOffset = default,
+        Vector3 seamLockedRotationOffset = default)
     {
         Vector3 localForward = GetAxis(ForwardAxis).normalized;
         Vector3 localUp = GetAxis(UpAxis).normalized;
@@ -1178,9 +1252,12 @@ public class SplineMeshInstantiator : MonoBehaviour
             ? MeshLength
             : detectedLength;
 
-        float deformationLength = DeformationLength > 0f
-            ? DeformationLength
-            : sourceLength;
+        float deformationLength =
+            deformationLengthOverride > 0f
+                ? deformationLengthOverride
+                : DeformationLength > 0f
+                    ? DeformationLength
+                    : sourceLength;
 
         if (sourceLength <= 0.0001f ||
             deformationLength <= 0.0001f)
@@ -1234,6 +1311,9 @@ public class SplineMeshInstantiator : MonoBehaviour
                     localForward
                 );
 
+                // Standard forward deformation mapping.
+                // No reversal, mirroring or flipping is performed.
+
                 float paddedPosition =
                     longitudinalPosition -
                     (minimum - DeformationPadding);
@@ -1260,10 +1340,55 @@ public class SplineMeshInstantiator : MonoBehaviour
                     localUp
                 );
 
+                Vector3 crossSection = new Vector3(
+                    crossSectionX,
+                    crossSectionY,
+                    0f
+                );
+
+                // -------------------------------------------------
+                // SEAM-LOCKED OFFSET
+                // -------------------------------------------------
+
+                // 0 at the start of the cap.
+                // 1 at the joining edge.
+                float capProgress = Mathf.Clamp01(
+                    (longitudinalPosition - minimum) / sourceLength
+                );
+
+                // Full offset at the back of the cap.
+                // Zero offset at the joining seam.
+                float offsetWeight = 1f - capProgress;
+
+                // Apply the rotation progressively.
+                // At the seam, the rotation is exactly zero.
+                if (seamLockedRotationOffset != Vector3.zero)
+                {
+                    Quaternion progressiveRotation =
+                        Quaternion.Euler(
+                            seamLockedRotationOffset * offsetWeight
+                        );
+
+                    crossSection =
+                        progressiveRotation * crossSection;
+                }
+
+                // Convert the progressive positional offset into
+                // the current spline frame.
+                Vector3 progressiveOffset =
+                    frame.Right * seamLockedPositionOffset.x +
+                    frame.Up * seamLockedPositionOffset.y +
+                    frame.Forward * seamLockedPositionOffset.z;
+
+                progressiveOffset *= offsetWeight;
+
+                // Reconstruct the vertex in world space.
                 Vector3 worldPosition =
                     frame.Position +
-                    frame.Right * crossSectionX +
-                    frame.Up * crossSectionY;
+                    frame.Right * crossSection.x +
+                    frame.Up * crossSection.y +
+                    frame.Forward * crossSection.z +
+                    progressiveOffset;
 
                 newVertices[i] =
                     meshTransform.InverseTransformPoint(worldPosition);

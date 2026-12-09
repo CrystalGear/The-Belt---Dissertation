@@ -99,9 +99,9 @@ Material:
     - _Text_Colour_Intensity: 0
     m_Colors:
     - _Cable_Mask_Colours: {r: 1, g: 0, b: 0, a: 1}
-    - _Emissive_Mask_Colour: {r: 1, g: 0, b: 0, a: 1}
+    - _Emissive_Mask_Colour: {r: 3.482202, g: 0.98413855, b: 0, a: 1}
     - _Large_Pipe_Mask_Colours: {r: 0.21568629, g: 0.10588236, b: 0.0627451, a: 1}
-    - _Panel_Mask_Colour: {r: 1, g: 0, b: 0, a: 1}
+    - _Panel_Mask_Colour: {r: 0.90196085, g: 0.5921569, b: 0, a: 1}
     - _Small_Pipe_Mask_Colours: {r: 0, g: 0.54444736, b: 1, a: 1}
     - _Text_Mask_Colours: {r: 0, g: 0, b: 0, a: 1}
   m_BuildTextureStacks: []

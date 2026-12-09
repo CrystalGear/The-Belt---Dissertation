@@ -2,6 +2,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 
 [RequireComponent(typeof(Rigidbody))]
 public class PlayerMovement : MonoBehaviour
@@ -10,8 +11,34 @@ public class PlayerMovement : MonoBehaviour
     public event Action<float> OnEnergyChanged;
     public event Action OnBoostReady;
 
+    // =========================================================
+    // INPUT DEVICE DETECTION
+    // =========================================================
+
+    private enum ActiveInputDevice
+    {
+        Mouse,
+        Gamepad
+    }
+
+    private ActiveInputDevice activeInputDevice =
+        ActiveInputDevice.Mouse;
+
+    [Header("Automatic Input Detection")]
+    [Tooltip("Minimum controller stick input before considering it active.")]
+    [SerializeField, Range(0.01f, 0.5f)]
+    private float controllerDeadzone = 0.1f;
+
+    // =========================================================
+    // MOVEMENT
+    // =========================================================
+
     [Header("Movement")]
     [SerializeField] private float baseSpeed = 60f;
+
+    // =========================================================
+    // BOOST
+    // =========================================================
 
     [Header("Boost")]
     [SerializeField] private float boostSpeed = 2f;
@@ -34,6 +61,10 @@ public class PlayerMovement : MonoBehaviour
     [Tooltip("Minimum forward speed the ship retains after overheating.")]
     [SerializeField] private float minimumSpeedAfterOverheat = 15f;
 
+    // =========================================================
+    // RETICLE STEERING
+    // =========================================================
+
     [Header("Reticle Steering")]
     [SerializeField] private RectTransform flightReticle;
     [SerializeField] private Camera flightCamera;
@@ -43,6 +74,10 @@ public class PlayerMovement : MonoBehaviour
 
     [SerializeField, Range(5f, 80f)]
     private float maxSteeringAngle = 35f;
+
+    // =========================================================
+    // FLIGHT CONTROL
+    // =========================================================
 
     [Header("Flight Control Sensitivity")]
     [SerializeField, Range(0f, 3f)]
@@ -64,6 +99,10 @@ public class PlayerMovement : MonoBehaviour
     [Tooltip("Maximum manual roll speed in degrees per second.")]
     [SerializeField] private float maxRollRate = 120f;
 
+    // =========================================================
+    // FLIGHT STABILITY
+    // =========================================================
+
     [Header("Flight Stability")]
     [Tooltip("How quickly the ship reaches its requested rotation speed.")]
     [SerializeField] private float rotationResponse = 8f;
@@ -78,6 +117,10 @@ public class PlayerMovement : MonoBehaviour
     [Tooltip("Rotation speed below which tiny residual rotation is removed.")]
     [SerializeField] private float rotationDeadzone = 0.05f;
 
+    // =========================================================
+    // AUTOMATIC BANKING
+    // =========================================================
+
     [Header("Automatic Banking")]
     [SerializeField] private bool autoBanking = true;
 
@@ -91,21 +134,39 @@ public class PlayerMovement : MonoBehaviour
     [Tooltip("Maximum automatic banking rotation speed.")]
     [SerializeField] private float maxAutoBankRate = 90f;
 
+    // =========================================================
+    // DEBUGGING
+    // =========================================================
+
     [Header("Serialized for Debugging")]
     [SerializeField] private bool isBoosting;
     [SerializeField] private bool enginesOverheated;
     [SerializeField] private float boostRechargeTimer;
+
     [SerializeField] private float accelerationInput;
     [SerializeField] private float brakeInput;
+
     [SerializeField] private Vector2 steeringInput;
+    [SerializeField] private Vector2 controllerSteeringInput;
+
     [SerializeField] private float rollLeftInput;
     [SerializeField] private float rollRightInput;
+
     [SerializeField] private float currentBoostEnergy = 100f;
     [SerializeField] private float currentBankAngle;
 
+    [SerializeField] private string currentInputDevice;
+
+    // =========================================================
+    // PRIVATE REFERENCES
+    // =========================================================
+
     private Rigidbody rb;
 
-    // UI accessors.
+    // =========================================================
+    // PUBLIC ACCESSORS
+    // =========================================================
+
     public float CurrentBoostEnergy => currentBoostEnergy;
     public float MaxBoostEnergy => maxBoostEnergy;
     public bool EnginesOverheated => enginesOverheated;
@@ -115,6 +176,10 @@ public class PlayerMovement : MonoBehaviour
 
     public bool IsBoostRecharging =>
         currentBoostEnergy < maxBoostEnergy;
+
+    // =========================================================
+    // INITIALISATION
+    // =========================================================
 
     private void Awake()
     {
@@ -132,9 +197,20 @@ public class PlayerMovement : MonoBehaviour
         );
     }
 
+    private void OnEnable()
+    {
+        InputSystem.onEvent += DetectInputDevice;
+    }
+
+    private void OnDisable()
+    {
+        InputSystem.onEvent -= DetectInputDevice;
+    }
+
     private void Start()
     {
         OnEnergyChanged?.Invoke(currentBoostEnergy);
+        UpdateInputDeviceDebug();
     }
 
     public Vector2 GetSteeringInput()
@@ -142,9 +218,59 @@ public class PlayerMovement : MonoBehaviour
         return steeringInput;
     }
 
+    // =========================================================
+    // AUTOMATIC INPUT DEVICE DETECTION
+    // =========================================================
+
+    private void DetectInputDevice(
+        InputEventPtr eventPtr,
+        InputDevice device)
+    {
+        // Only respond to actual input state changes.
+
+        if (!eventPtr.IsA<StateEvent>() &&
+            !eventPtr.IsA<DeltaStateEvent>())
+        {
+            return;
+        }
+
+        // Gamepad input detected.
+
+        if (device is Gamepad)
+        {
+            SetActiveInputDevice(ActiveInputDevice.Gamepad);
+        }
+
+        // Mouse input detected.
+
+        else if (device is Mouse)
+        {
+            SetActiveInputDevice(ActiveInputDevice.Mouse);
+        }
+    }
+
+    private void SetActiveInputDevice(ActiveInputDevice device)
+    {
+        if (activeInputDevice == device)
+            return;
+
+        activeInputDevice = device;
+
+        UpdateInputDeviceDebug();
+    }
+
+    private void UpdateInputDeviceDebug()
+    {
+        currentInputDevice = activeInputDevice.ToString();
+    }
+
+    // =========================================================
+    // PHYSICS UPDATE
+    // =========================================================
+
     private void FixedUpdate()
     {
-        UpdateReticleSteering();
+        UpdateActiveSteering();
 
         ApplyMovement();
         ApplyFlightControl();
@@ -153,7 +279,25 @@ public class PlayerMovement : MonoBehaviour
         ReportSpeed();
     }
 
-    #region Steering
+    // =========================================================
+    // STEERING SOURCE
+    // =========================================================
+
+    private void UpdateActiveSteering()
+    {
+        if (activeInputDevice == ActiveInputDevice.Mouse)
+        {
+            UpdateReticleSteering();
+        }
+        else
+        {
+            steeringInput = controllerSteeringInput;
+        }
+    }
+
+    // =========================================================
+    // MOUSE RETICLE STEERING
+    // =========================================================
 
     private void UpdateReticleSteering()
     {
@@ -221,9 +365,9 @@ public class PlayerMovement : MonoBehaviour
         );
     }
 
-    #endregion
-
-    #region Flight Control
+    // =========================================================
+    // FLIGHT CONTROL
+    // =========================================================
 
     private void ApplyFlightControl()
     {
@@ -234,21 +378,30 @@ public class PlayerMovement : MonoBehaviour
 
         Vector3 targetAngularVelocity = Vector3.zero;
 
-        // Pitch.
+        // -----------------------------------------------------
+        // PITCH
+        // -----------------------------------------------------
+
         targetAngularVelocity.x =
             -steeringInput.y
             * pitchSensitivity
             * maxPitchRate
             * Mathf.Deg2Rad;
 
-        // Yaw.
+        // -----------------------------------------------------
+        // YAW
+        // -----------------------------------------------------
+
         targetAngularVelocity.y =
             steeringInput.x
             * yawSensitivity
             * maxYawRate
             * Mathf.Deg2Rad;
 
-        // Roll.
+        // -----------------------------------------------------
+        // ROLL
+        // -----------------------------------------------------
+
         float manualRoll = rollLeftInput - rollRightInput;
 
         if (Mathf.Abs(manualRoll) > 0.01f)
@@ -263,6 +416,10 @@ public class PlayerMovement : MonoBehaviour
         {
             targetAngularVelocity.z = CalculateAutoBankRate();
         }
+
+        // -----------------------------------------------------
+        // ROTATIONAL RESPONSE
+        // -----------------------------------------------------
 
         Vector3 angularVelocityError =
             targetAngularVelocity - localAngularVelocity;
@@ -302,6 +459,10 @@ public class PlayerMovement : MonoBehaviour
         );
     }
 
+    // =========================================================
+    // AUTOMATIC BANKING
+    // =========================================================
+
     private float CalculateAutoBankRate()
     {
         Vector3 levelUp = Vector3.ProjectOnPlane(
@@ -338,9 +499,9 @@ public class PlayerMovement : MonoBehaviour
         ) * Mathf.Deg2Rad;
     }
 
-    #endregion
-
-    #region Movement
+    // =========================================================
+    // MOVEMENT
+    // =========================================================
 
     private void ApplyMovement()
     {
@@ -348,14 +509,15 @@ public class PlayerMovement : MonoBehaviour
         deltaForce *= baseSpeed;
 
         // Thrust is always applied in the direction the craft faces.
+
         Vector3 deltaVector = transform.forward * deltaForce;
 
         rb.AddForce(deltaVector);
     }
 
-    #endregion
-
-    #region Boost
+    // =========================================================
+    // BOOST
+    // =========================================================
 
     private void BoostLogic()
     {
@@ -453,24 +615,21 @@ public class PlayerMovement : MonoBehaviour
             transform.forward * speedDifference;
     }
 
-    #endregion
-
-    #region UI
+    // =========================================================
+    // UI / SPEED REPORTING
+    // =========================================================
 
     private void ReportSpeed()
     {
         Vector3 velocity = rb.linearVelocity;
 
-        // Total velocity magnitude.
         float totalSpeed = velocity.magnitude;
 
-        // Velocity along the direction the craft is facing.
         float forwardSpeed = Vector3.Dot(
             velocity,
             transform.forward
         );
 
-        // Debugging information.
         Debug.Log(
             $"Total Speed: {totalSpeed:F2} | " +
             $"Forward Speed: {forwardSpeed:F2}"
@@ -481,9 +640,9 @@ public class PlayerMovement : MonoBehaviour
         );
     }
 
-    #endregion
-
-    #region Inputs
+    // =========================================================
+    // INPUT SYSTEM
+    // =========================================================
 
     public void OnAcceleration(InputValue iv)
     {
@@ -510,7 +669,21 @@ public class PlayerMovement : MonoBehaviour
 
     public void OnSteering(InputValue iv)
     {
-        steeringInput = iv.Get<Vector2>();
+        Vector2 input = iv.Get<Vector2>();
+
+        // Store controller steering independently.
+        // This prevents mouse reticle calculations
+        // from overwriting controller input.
+
+        if (input.sqrMagnitude >
+            controllerDeadzone * controllerDeadzone)
+        {
+            controllerSteeringInput = input;
+        }
+        else
+        {
+            controllerSteeringInput = input;
+        }
     }
 
     public void OnRollRight(InputValue iv)
@@ -522,6 +695,4 @@ public class PlayerMovement : MonoBehaviour
     {
         rollLeftInput = iv.Get<float>();
     }
-
-    #endregion
 }

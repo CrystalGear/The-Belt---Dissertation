@@ -59,9 +59,9 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _Fill: -0
-    - _Fresnel: 8.08
-    - _Offset: -0.66
+    - _Fill: -0.05
+    - _Fresnel: 0.74
+    - _Offset: -12.8
     - _QueueControl: 0
     - _QueueOffset: 0
     - _ScrollSpeed: 0.05

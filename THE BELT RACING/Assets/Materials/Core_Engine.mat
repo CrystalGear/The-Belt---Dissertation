@@ -87,7 +87,7 @@ Material:
     - _Horizon_Fade_Exponent: 0
     - _Large_Colour_Pipe_Intensity: 0
     - _Lights_Emissive_Intensity: 0
-    - _Metalic_Intensity: 0.689
+    - _Metalic_Intensity: 1
     - _Normal_Intensity: 1
     - _Panel_Colour_Intensity: 0
     - _Parallax_Occlusion_Amplitude: 0
@@ -95,7 +95,7 @@ Material:
     - _QueueControl: 0
     - _QueueOffset: 0
     - _Small_Colour_Pipe_Intensity: 0
-    - _Smoothness_Intensity: 0.683
+    - _Smoothness_Intensity: 0.8
     - _Text_Colour_Intensity: 0
     m_Colors:
     - _Cable_Mask_Colours: {r: 1, g: 0, b: 0, a: 1}

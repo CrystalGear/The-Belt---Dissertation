@@ -53,11 +53,11 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _Panel_Mask:
-        m_Texture: {fileID: 2800000, guid: 964c27289ed5da04f807a64403e11535, type: 3}
+        m_Texture: {fileID: 2800000, guid: f5489022c35384d4a8b773e028ace7a9, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _Parallax_Occlusion_Map:
-        m_Texture: {fileID: 2800000, guid: 9369273f5567b5f4ca07e054e0f5a9c6, type: 3}
+        m_Texture: {fileID: 2800000, guid: 61caf960e3d5e2d488ee7cdf0cf67d07, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _Small_Pipe_Mask:
@@ -89,19 +89,19 @@ Material:
     - _Lights_Emissive_Intensity: 0
     - _Metalic_Intensity: 1
     - _Normal_Intensity: 1
-    - _Panel_Colour_Intensity: 0
+    - _Panel_Colour_Intensity: 2.57
     - _Parallax_Occlusion_Amplitude: 0
     - _Parallax_Occlusion_Layers: 0
     - _QueueControl: 0
     - _QueueOffset: 0
     - _Small_Colour_Pipe_Intensity: 0
-    - _Smoothness_Intensity: 0.556
+    - _Smoothness_Intensity: 0.8
     - _Text_Colour_Intensity: 0
     m_Colors:
     - _Cable_Mask_Colours: {r: 1, g: 0, b: 0, a: 1}
     - _Emissive_Mask_Colour: {r: 118.035355, g: 118.035355, b: 118.035355, a: 1}
     - _Large_Pipe_Mask_Colours: {r: 1, g: 0.6844102, b: 0, a: 1}
-    - _Panel_Mask_Colour: {r: 0.6163521, g: 0.6163521, b: 0.6163521, a: 1}
+    - _Panel_Mask_Colour: {r: 0.99999994, g: 0.51664406, b: 0, a: 1}
     - _Small_Pipe_Mask_Colours: {r: 0, g: 0.54444736, b: 1, a: 1}
     - _Text_Mask_Colours: {r: 0, g: 0, b: 0, a: 1}
   m_BuildTextureStacks: []
